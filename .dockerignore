@@ -1,7 +1,12 @@
+.git
+.github
+.idea
+**/.env*
 db/
 *.pyc
 __pycache__/
-.env
 *.sqlite3
-# .dockerignore
-.env.local
+staticfiles/
+compose-vote-chart/
+*.md
+.DS_Store

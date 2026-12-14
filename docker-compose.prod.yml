@@ -1,0 +1,41 @@
+name: ttime
+
+# The Cloudflare Tunnel runs independently. It reaches this service through
+# Docker Desktop's host gateway at http://host.docker.internal:${TTIME_PORT}.
+services:
+  app:
+    # Built on GitHub Actions and pulled from GHCR by the deployment runner.
+    # This Mac never builds application source code.
+    image: ${TTIME_IMAGE:?TTIME_IMAGE must be set by the deployment workflow}
+    pull_policy: always
+    restart: unless-stopped
+    init: true
+    env_file:
+      # The override keeps `docker compose config` testable with .env.example.
+      - ${TTIME_ENV_FILE:-./deploy/.env}
+    environment:
+      TTIME_DATA_DIR: /data
+      DEBUG: "false"
+      USE_SQLITE: "1"
+    ports:
+      # Do not publish this app to the LAN/WAN. cloudflared reaches the Docker
+      # Desktop host through host.docker.internal, while everything else stays local.
+      - "127.0.0.1:${TTIME_PORT:-8000}:8000"
+    volumes:
+      - ttime-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import http.client; c = http.client.HTTPConnection('127.0.0.1', 8000, timeout=5); c.request('GET', '/'); r = c.getresponse(); assert 200 <= r.status < 400, r.status"
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  # A named volume survives image/container replacement and git checkouts.
+  # Never run `docker compose down -v` on production.
+  ttime-data:
+    name: ${TTIME_DATA_VOLUME:-ttime-data}

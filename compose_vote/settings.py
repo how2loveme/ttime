@@ -3,6 +3,10 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# SQLite DB가 저장되는 단일 writable 디렉터리.
+# 프로덕션에서는 Docker named volume(/data)을 마운트한다.
+DATA_DIR = Path(os.environ.get('TTIME_DATA_DIR', BASE_DIR))
+
 SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-key-change-me')
 DEBUG = os.environ.get('DEBUG', '1') == '1'
 ALLOWED_HOSTS = ['*']
@@ -52,12 +56,13 @@ DB_NAME = os.environ.get('POSTGRES_DB', 'compose_vote')
 DB_USER = os.environ.get('POSTGRES_USER', 'vote_user')
 DB_PASSWORD = os.environ.get('POSTGRES_PASSWORD', 'vote_password')
 
-# 로컬 개발용 SQLite 설정
-if DEBUG and os.environ.get('USE_SQLITE', '1') == '1':
+# 로컬 개발용 SQLite 설정 (프로덕션에서도 USE_SQLITE=1이면 volume의 SQLite 사용)
+_use_sqlite = os.environ.get('USE_SQLITE', '1' if DEBUG else '0') == '1'
+if _use_sqlite:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
+            'NAME': DATA_DIR / 'db.sqlite3',
         }
     }
 else:

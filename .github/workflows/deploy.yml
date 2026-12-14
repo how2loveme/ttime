@@ -1,61 +1,106 @@
 name: Deploy ttime
 
+# GitHub-hosted runner builds and publishes the app image. The self-hosted
+# Docker Desktop runner only pulls that immutable image and starts Compose.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ttime-production
+  cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
-    runs-on: self-hosted
+  build-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
 
-      - name: Set Image Tag
-        id: vars
-        run: echo "tag=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Set image name and tag
+        id: image
+        shell: bash
+        run: |
+          image_name="ghcr.io/${GITHUB_REPOSITORY,,}/ttime"
+          echo "name=$image_name" >> "$GITHUB_OUTPUT"
+          echo "image=$image_name:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Docker Login
+      - name: Login to GHCR
         env:
-          HARBOR_USER: ${{ secrets.HARBOR_USER }}
-          HARBOR_PASS: ${{ secrets.HARBOR_PASS }}
-        run: |
-          echo "$HARBOR_PASS" | docker login harbor.softworksapp.cloud \
-            -u "$HARBOR_USER" --password-stdin
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
-      - name: Build Image
-        run: |
-          docker build -t harbor.softworksapp.cloud/ttime/repository:${{ steps.vars.outputs.tag }} .
+      - name: Build and push application image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.image.outputs.image }}
+            ${{ steps.image.outputs.name }}:main
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
 
-      - name: Run Tests
-        run: |
-          docker run --rm \
-            harbor.softworksapp.cloud/ttime/repository:${{ steps.vars.outputs.tag }} \
-            python manage.py test || echo "테스트 실패했지만 일단 진행 (추후 강화)"
+  deploy:
+    needs: build-image
+    # Register the Mac runner with this label. Do not run pull-request jobs on it.
+    runs-on: [self-hosted, ttime-production]
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Push Image
+      - name: Write runtime environment
+        env:
+          TTIME_PORT: ${{ vars.TTIME_PORT || '8000' }}
+          TTIME_IMAGE: ${{ needs.build-image.outputs.image }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: |
-          docker push harbor.softworksapp.cloud/ttime/repository:${{ steps.vars.outputs.tag }}
+          test -n "$SECRET_KEY"
+          umask 077
+          {
+            printf '%s\n' "TTIME_PORT=$TTIME_PORT"
+            printf '%s\n' "TTIME_IMAGE=$TTIME_IMAGE"
+            printf '%s\n' "SECRET_KEY=$SECRET_KEY"
+          } > deploy/.env
 
-      - name: Package and Push Helm Chart
-        run: |
-          CHART_VERSION="0.1.0+${{ steps.vars.outputs.tag }}"
-          helm package ./compose-vote-chart --version "$CHART_VERSION" --app-version "${{ steps.vars.outputs.tag }}"
-          helm push compose-vote-${CHART_VERSION}.tgz oci://harbor.softworksapp.cloud/ttime
+      - name: Login to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
-      - name: Helm Upgrade
+      - name: Validate deployment configuration
         run: |
-          CHART_VER="0.1.0+${{ steps.vars.outputs.tag }}"
-          echo "사용할 차트 버전: $CHART_VER"
-          helm upgrade --install ttime \
-            oci://harbor.softworksapp.cloud/ttime/compose-vote \
-            --version "$CHART_VER" \
-            --set web.image=harbor.softworksapp.cloud/ttime/repository:${{ steps.vars.outputs.tag }} \
-            -n vote-system
+          test -f deploy/.env
+          docker compose --env-file deploy/.env -f docker-compose.prod.yml config --quiet
 
-      - name: Health Check
+      - name: Pull and replace application
         run: |
-          sleep 15
-          curl -f https://ttime.softworksapp.cloud/ || (helm rollback ttime -n vote-system && exit 1)
+          docker compose --env-file deploy/.env -f docker-compose.prod.yml pull
+          docker compose --env-file deploy/.env -f docker-compose.prod.yml up \
+            --detach --no-build --remove-orphans --wait --wait-timeout 240
+
+      - name: Backup data volume
+        env:
+          TTIME_IMAGE: ${{ needs.build-image.outputs.image }}
+          TTIME_BACKUP_DIR: ${{ vars.TTIME_BACKUP_DIR }}
+          TTIME_DATA_VOLUME: ${{ vars.TTIME_DATA_VOLUME || 'ttime-data' }}
+          BACKUP_KEEP: ${{ vars.BACKUP_KEEP || '3' }}
+        run: ./scripts/backup-ttime-hourly.sh
+
+      - name: Dump diagnostics on failure
+        if: failure()
+        run: |
+          docker compose --env-file deploy/.env -f docker-compose.prod.yml ps || true
+          docker compose --env-file deploy/.env -f docker-compose.prod.yml logs --tail=150 || true
