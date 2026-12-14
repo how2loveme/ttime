@@ -90,9 +90,11 @@ sudo ./svc.sh start
 3. GitHub 리포지토리 **Settings → Secrets and variables → Actions**에 다음 값을 등록합니다.
    workflow가 매 배포 시 이를 `deploy/.env`로 생성합니다.
 
-   - **Secrets**: `SECRET_KEY` (`python3 -c "import secrets; print(secrets.token_urlsafe(50))"`)
+   - **Secrets**: `SECRET_KEY` (`python3 -c "import secrets; print(secrets.token_urlsafe(50))"`),
+     `SUPERUSER_PASSWORD`(관리자 비밀번호 — 최초 부팅 시 superuser 자동 생성)
    - **Variables** (선택): `TTIME_PORT`(기본 `8001` — utils/aichat이 8000을 쓰므로 다르게), `TTIME_BACKUP_DIR`,
-     `TTIME_DATA_VOLUME`(기본 `ttime-data`), `BACKUP_KEEP`(기본 `3`)
+     `TTIME_DATA_VOLUME`(기본 `ttime-data`), `BACKUP_KEEP`(기본 `3`),
+     `SUPERUSER_USERNAME`(기본 `friday`), `SUPERUSER_EMAIL`(기본 `friday@softworks.co.kr`)
 
 4. Actions 탭에서 **Deploy ttime**을 수동 실행하거나 `main`에 push하여 첫 배포를 시작합니다.
 

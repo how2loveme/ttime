@@ -66,6 +66,9 @@ jobs:
           TTIME_PORT: ${{ vars.TTIME_PORT || '8001' }}
           TTIME_IMAGE: ${{ needs.build-image.outputs.image }}
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          SUPERUSER_USERNAME: ${{ vars.SUPERUSER_USERNAME || 'friday' }}
+          SUPERUSER_EMAIL: ${{ vars.SUPERUSER_EMAIL || 'friday@softworks.co.kr' }}
+          SUPERUSER_PASSWORD: ${{ secrets.SUPERUSER_PASSWORD }}
         run: |
           test -n "$SECRET_KEY"
           umask 077
@@ -73,6 +76,9 @@ jobs:
             printf '%s\n' "TTIME_PORT=$TTIME_PORT"
             printf '%s\n' "TTIME_IMAGE=$TTIME_IMAGE"
             printf '%s\n' "SECRET_KEY=$SECRET_KEY"
+            printf '%s\n' "SUPERUSER_USERNAME=$SUPERUSER_USERNAME"
+            printf '%s\n' "SUPERUSER_EMAIL=$SUPERUSER_EMAIL"
+            printf '%s\n' "SUPERUSER_PASSWORD=$SUPERUSER_PASSWORD"
           } > deploy/.env
 
       - name: Login to GHCR
