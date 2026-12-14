@@ -20,7 +20,7 @@ services:
     ports:
       # Do not publish this app to the LAN/WAN. cloudflared reaches the Docker
       # Desktop host through host.docker.internal, while everything else stays local.
-      - "127.0.0.1:${TTIME_PORT:-8000}:8000"
+      - "127.0.0.1:${TTIME_PORT:-8001}:8000"
     volumes:
       - ttime-data:/data
     healthcheck:

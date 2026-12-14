@@ -91,13 +91,13 @@ sudo ./svc.sh start
    workflow가 매 배포 시 이를 `deploy/.env`로 생성합니다.
 
    - **Secrets**: `SECRET_KEY` (`python3 -c "import secrets; print(secrets.token_urlsafe(50))"`)
-   - **Variables** (선택): `TTIME_PORT`(기본 `8000`), `TTIME_BACKUP_DIR`,
+   - **Variables** (선택): `TTIME_PORT`(기본 `8001` — utils/aichat이 8000을 쓰므로 다르게), `TTIME_BACKUP_DIR`,
      `TTIME_DATA_VOLUME`(기본 `ttime-data`), `BACKUP_KEEP`(기본 `3`)
 
 4. Actions 탭에서 **Deploy ttime**을 수동 실행하거나 `main`에 push하여 첫 배포를 시작합니다.
 
 5. Cloudflare Zero Trust의 해당 tunnel → **Public Hostname**에서 서비스 유형을 `HTTP`,
-   URL을 `http://host.docker.internal:8000`으로 지정합니다. 포트는 `deploy/.env`의
+   URL을 `http://host.docker.internal:8001`으로 지정합니다. 포트는 `deploy/.env`의
    `TTIME_PORT`와 같아야 합니다. `cloudflared` 컨테이너는 이미 실행 중인 것을 그대로
    사용하며, 앱 컨테이너를 새로 터널에 연결할 필요가 없습니다.
 

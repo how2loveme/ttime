@@ -63,7 +63,7 @@ jobs:
 
       - name: Write runtime environment
         env:
-          TTIME_PORT: ${{ vars.TTIME_PORT || '8000' }}
+          TTIME_PORT: ${{ vars.TTIME_PORT || '8001' }}
           TTIME_IMAGE: ${{ needs.build-image.outputs.image }}
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: |
