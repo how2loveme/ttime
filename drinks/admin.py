@@ -99,6 +99,7 @@ class VoteSessionAdmin(admin.ModelAdmin):
     list_display = ['coffee_shop', 'title', 'vote_date', 'is_active', 'total_votes']
     list_filter = ['coffee_shop', 'is_active']
     list_editable = ['is_active']
+    exclude = ['order_script']
     inlines = [VoteInline]
 
 @admin.register(Vote)

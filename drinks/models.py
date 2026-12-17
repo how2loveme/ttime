@@ -1,7 +1,7 @@
 from collections import defaultdict
 
 from django.db import models
-from django.db.models import Count, Sum
+from django.db.models import Count
 
 class CoffeeShop(models.Model):
     name = models.CharField(max_length=100, verbose_name='커피점 상호명')
@@ -88,11 +88,14 @@ class VoteSession(models.Model):
 
     def save(self, *args, **kwargs):
         # 진행중 → 종료 전환 시점의 투표/댓글로 주문 스크립트 스냅샷 저장
+        # 종료 → 진행중 재활성화 시에는 스냅샷 제거 (재종료 시 새로 생성됨)
         if self.pk:
             was_active = VoteSession.objects.filter(
                 pk=self.pk).values_list('is_active', flat=True).first()
             if was_active and not self.is_active:
                 self.order_script = build_order_script(self)
+            elif was_active is False and self.is_active:
+                self.order_script = ''
         super().save(*args, **kwargs)
 
     @property
@@ -180,15 +183,11 @@ def _collect_order_data(session):
         for aid, c in comments_by_author.items() if aid not in voted_author_ids
     ]
 
-    total_price = Vote.objects.filter(session=session).aggregate(
-        total=Sum('menu_item__price'))['total'] or 0
-
     return {
         'coffee_shop': str(session.coffee_shop),
         'vote_date': str(session.vote_date),
         'items': items,
         'extra_comments': extra_comments,
-        'total_price': total_price,
     }
 
 
@@ -209,9 +208,6 @@ def _render_order_script_fallback(session, data):
         lines += ["", "■ 기타 요청사항"]
         for c in data['extra_comments']:
             lines.append(f"- {c['name']}: {' / '.join(c['texts'])}")
-
-    if data['total_price']:
-        lines += ["", f"예상 금액: {data['total_price']:,}원"]
     return "\n".join(lines)
 
 
