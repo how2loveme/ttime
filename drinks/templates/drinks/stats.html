@@ -75,6 +75,36 @@ document.getElementById('share-order-btn').addEventListener('click', async funct
 </script>
 {% endif %}
 
+{% if can_generate_script %}
+<div class="card p-4 mb-4">
+  <div class="text-center py-3">
+    <button id="generate-script-btn" class="btn btn-primary px-4 fw-bold">
+      <i class="bi bi-telephone-fill"></i> 전화주문 스크립트 생성
+    </button>
+  </div>
+</div>
+
+<div id="script-loading-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;">
+  <div class="d-flex flex-column align-items-center justify-content-center h-100">
+    <div class="card p-4 text-center shadow" style="min-width:260px;">
+      <div class="spinner-border text-primary mb-3" role="status" style="width:3rem;height:3rem;"></div>
+      <div class="fw-bold">생성중입니다</div>
+      <div class="text-muted small mt-1">AI로 전화주문 스크립트를 만들고 있습니다...</div>
+    </div>
+  </div>
+</div>
+<script>
+document.getElementById('generate-script-btn').addEventListener('click', function () {
+  document.getElementById('script-loading-modal').style.display = 'block';
+  this.disabled = true;
+  document.getElementById('generate-script-form').submit();
+});
+</script>
+<form id="generate-script-form" method="post" action="{% url 'generate_script' session.id %}" style="display:none;">
+  {% csrf_token %}
+</form>
+{% endif %}
+
 <div class="card p-4">
   <h5 class="fw-bold mb-3">👥 참여자 목록</h5>
   <div class="row g-2">
@@ -140,6 +170,7 @@ document.getElementById('share-order-btn').addEventListener('click', async funct
     {% endfor %}
   </div>
 
+  {% if session.is_active %}
   <form method="post" action="{% url 'add_comment' session.id %}" class="d-flex gap-2">
     {% csrf_token %}
     <select name="author_id" class="form-select border-primary" style="width: 130px; font-weight: 500;" required>
@@ -153,5 +184,8 @@ document.getElementById('share-order-btn').addEventListener('click', async funct
     <input type="text" name="content" class="form-control" placeholder="요청사항이나 하고 싶은 말을 입력하세요" required>
     <button type="submit" class="btn btn-primary text-nowrap px-3 fw-bold">등록</button>
   </form>
+  {% else %}
+  <div class="text-muted small"><i class="bi bi-lock"></i> 투표가 종료되어 댓글을 작성할 수 없습니다.</div>
+  {% endif %}
 </div>
 {% endblock %}

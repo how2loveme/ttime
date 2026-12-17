@@ -116,20 +116,43 @@ def stats(request, session_id):
     voted_member_ids = all_votes.values_list('participant_id', flat=True)
     unvoted_members = TeamMember.objects.filter(is_active=True).exclude(id__in=voted_member_ids).order_by('name')
 
-    # 종료 시점에 저장된 스냅샷 우선, 없으면(전원 투표 등) 실시간 생성
-    order_script = session.order_script
-    if not order_script and results and (not session.is_active or not unvoted_members):
-        order_script = build_order_script(session)
-        # 이미 종료된 세션은 최초 1회 생성 후 스냅샷으로 저장 (AI 중복 호출 방지)
-        if order_script and not session.is_active:
-            VoteSession.objects.filter(pk=session.pk).update(order_script=order_script)
+    # 생성된 스크립트는 투표 완료 상태에서만 표시.
+    # 진행 중 세션은 데이터가 바뀔 수 있으므로 재생성 버튼을 항상 허용
+    voting_complete = not session.is_active or not unvoted_members
+    order_script = session.order_script if voting_complete else ''
+    can_generate_script = (
+        bool(results) and voting_complete
+        and (session.is_active or not session.order_script)
+    )
 
     return render(request, 'drinks/stats.html', {
         'session': session, 'results': results, 'all_votes': all_votes, 'total': total,
         'comments': comments, 'team_members': team_members, 'voted_member_id': voted_member_id,
         'unvoted_members': unvoted_members, # 템플릿으로 전달
         'order_script': order_script,
+        'can_generate_script': can_generate_script,
     })
+
+def generate_script(request, session_id):
+    if request.method != 'POST':
+        return redirect('stats', session_id=session_id)
+
+    session = get_object_or_404(VoteSession, pk=session_id)
+    voted_member_ids = Vote.objects.filter(session=session).values_list('participant_id', flat=True)
+    voting_complete = not session.is_active or not TeamMember.objects.filter(
+        is_active=True).exclude(id__in=voted_member_ids).exists()
+    if not voting_complete:
+        messages.warning(request, '투표가 아직 완료되지 않았습니다.')
+        return redirect('stats', session_id=session_id)
+
+    script = build_order_script(session)
+    if script:
+        session.order_script = script
+        session.save(update_fields=['order_script'])
+        messages.success(request, '전화주문 스크립트가 생성되었습니다.')
+    else:
+        messages.warning(request, '생성할 투표 결과가 없습니다.')
+    return redirect('stats', session_id=session_id)
 
 # 새로 추가된 댓글 처리 View
 def add_comment(request, session_id):

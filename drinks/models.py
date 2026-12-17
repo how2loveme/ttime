@@ -86,18 +86,6 @@ class VoteSession(models.Model):
     def __str__(self):
         return f"[{self.coffee_shop}] {self.title} ({self.vote_date})"
 
-    def save(self, *args, **kwargs):
-        # 진행중 → 종료 전환 시점의 투표/댓글로 주문 스크립트 스냅샷 저장
-        # 종료 → 진행중 재활성화 시에는 스냅샷 제거 (재종료 시 새로 생성됨)
-        if self.pk:
-            was_active = VoteSession.objects.filter(
-                pk=self.pk).values_list('is_active', flat=True).first()
-            if was_active and not self.is_active:
-                self.order_script = build_order_script(self)
-            elif was_active is False and self.is_active:
-                self.order_script = ''
-        super().save(*args, **kwargs)
-
     @property
     def total_votes(self):
         return self.votes.count()
@@ -188,13 +176,14 @@ def _collect_order_data(session):
         'vote_date': str(session.vote_date),
         'items': items,
         'extra_comments': extra_comments,
+        'total_drinks': sum(item['count'] for item in vote_counts),
     }
 
 
 def _render_order_script_fallback(session, data):
     """AI 없이 만드는 결정론적 주문 스크립트."""
     lines = [
-        f"[{data['coffee_shop']}] {data['vote_date']} 티타임 주문",
+        f"안녕하세요, {data['coffee_shop']}에 전화주문 하겠습니다. ({data['vote_date']} 티타임)",
         "",
         "■ 음료 주문",
     ]
@@ -208,6 +197,8 @@ def _render_order_script_fallback(session, data):
         lines += ["", "■ 기타 요청사항"]
         for c in data['extra_comments']:
             lines.append(f"- {c['name']}: {' / '.join(c['texts'])}")
+
+    lines += ["", f"총 {data['total_drinks']}잔 주문입니다"]
     return "\n".join(lines)
 
 
