@@ -4,9 +4,9 @@
 Django-based 팀 티타임 음료 투표 시스템
 
 ## Project Structure
-- Django 4.2.30
+- Django 5.2 (LTS)
 - PostgreSQL (production) / SQLite (development)
-- Pipenv for dependency management
+- uv + pyproject.toml/uv.lock for dependency management (Python 3.14)
 
 ## Key Features
 - 커피점별 메뉴 크롤링 (현재 컴포즈커피 지원)
@@ -36,15 +36,15 @@ Django-based 팀 티타임 음료 투표 시스템
 ## Development Commands
 ```bash
 # 마이그레이션
-pipenv run python manage.py makemigrations
-pipenv run python manage.py migrate
+uv run python manage.py makemigrations
+uv run python manage.py migrate
 
 # 서버 실행
-pipenv run python manage.py runserver
+uv run python manage.py runserver
 
 # 메뉴 크롤링
-pipenv run python manage.py crawl_menu
-pipenv run python manage.py crawl_menu --coffee-shop <coffee_shop_id>
+uv run python manage.py crawl_menu
+uv run python manage.py crawl_menu --coffee-shop <coffee_shop_id>
 
 # Admin 접속
 /admin/
@@ -58,7 +58,7 @@ pipenv run python manage.py crawl_menu --coffee-shop <coffee_shop_id>
 - `POSTGRES_DB`: 데이터베이스 이름
 - `POSTGRES_USER`: 데이터베이스 사용자
 - `POSTGRES_PASSWORD`: 데이터베이스 비밀번호
-- `OPENROUTER_API_KEY`: AI 기능 공통 (OpenRouter `openrouter/free` 무료 라우터). 용도: ① 전화주문 스크립트 생성 ② `crawl_menu` 추천메뉴 음료 분류. GitHub Secret → deploy.yml이 deploy/.env로 전달, 미설정 시 각 기능은 비-AI fallback으로 동작. 세션 종료(is_active True→False) 시 `VoteSession.order_script`에 스냅샷 저장, 종료 후 댓글 작성 불가
+- `OPENROUTER_API_KEY`: AI 기능 공통 (OpenRouter `openrouter/free` 무료 라우터). 용도: ① 전화주문 스크립트 생성 ② `crawl_menu` 추천메뉴 음료 분류. GitHub Secret → deploy.yml이 deploy/.env로 전달, 미설정 시 각 기능은 비-AI fallback으로 동작. 세션 종료(is_active True→False) 시 `VoteSession.order_script`에 스냅샷 자동 저장, 재개(False→True) 시 스크립트 삭제(재종료 시 새로 생성), 종료 후 댓글 작성 불가
 
 ## Key URLs
 - `/`: 투표 세션 목록

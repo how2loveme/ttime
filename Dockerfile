@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.14-slim
 
 WORKDIR /app
 
@@ -8,10 +8,17 @@ RUN update-ca-certificates
 
 # pip/requests는 certifi를 기본으로 쓰므로 시스템 번들을 명시한다.
 ENV PIP_CERT=/etc/ssl/certs/ca-certificates.crt \
-    REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+    REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt \
+    UV_PYTHON_DOWNLOADS=never
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir uv
+
+# 의존성 레이어 캐시: lock 파일이 바뀔 때만 재설치
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --frozen --no-dev
+
+# venv의 python이 PATH에 잡히도록 한다.
+ENV PATH="/app/.venv/bin:$PATH"
 
 COPY . .
 

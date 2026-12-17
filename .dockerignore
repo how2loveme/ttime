@@ -10,3 +10,4 @@ staticfiles/
 compose-vote-chart/
 *.md
 .DS_Store
+.venv/

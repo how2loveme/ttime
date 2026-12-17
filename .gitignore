@@ -3,3 +3,5 @@ deploy/.env
 staticfiles/
 *.sqlite3
 .DS_Store
+.venv/
+__pycache__/
