@@ -87,21 +87,16 @@ class VoteSession(models.Model):
         return f"[{self.coffee_shop}] {self.title} ({self.vote_date})"
 
     def save(self, *args, **kwargs):
-        # 세션 상태가 바뀌는 경우에만 전화주문 스크립트를 갱신한다.
-        # 종료(False) 시 새로 생성하고, 재개(True) 시 삭제한다.
-        if self.pk:
+        # 재개(종료→진행중) 시 저장된 전화주문 스크립트를 삭제한다.
+        # 스크립트 생성은 결과 페이지의 버튼으로 수동 실행한다.
+        if self.pk and self.is_active and self.order_script:
             was_active = VoteSession.objects.filter(
                 pk=self.pk).values_list('is_active', flat=True).first()
-            if was_active is not None and was_active != self.is_active:
+            if was_active is False:
+                self.order_script = ''
                 update_fields = kwargs.get('update_fields')
-                fields = set(update_fields) if update_fields is not None else None
-                if not self.is_active:
-                    self.order_script = build_order_script(self)
-                else:
-                    self.order_script = ''
-                if fields is not None:
-                    fields.add('order_script')
-                    kwargs['update_fields'] = fields
+                if update_fields is not None:
+                    kwargs['update_fields'] = set(update_fields) | {'order_script'}
         super().save(*args, **kwargs)
 
     @property

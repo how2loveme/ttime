@@ -58,7 +58,7 @@ uv run python manage.py crawl_menu --coffee-shop <coffee_shop_id>
 - `POSTGRES_DB`: 데이터베이스 이름
 - `POSTGRES_USER`: 데이터베이스 사용자
 - `POSTGRES_PASSWORD`: 데이터베이스 비밀번호
-- `OPENROUTER_API_KEY`: AI 기능 공통 (OpenRouter `openrouter/free` 무료 라우터). 용도: ① 전화주문 스크립트 생성 ② `crawl_menu` 추천메뉴 음료 분류. GitHub Secret → deploy.yml이 deploy/.env로 전달, 미설정 시 각 기능은 비-AI fallback으로 동작. 세션 종료(is_active True→False) 시 `VoteSession.order_script`에 스냅샷 자동 저장, 재개(False→True) 시 스크립트 삭제(재종료 시 새로 생성), 종료 후 댓글 작성 불가
+- `OPENROUTER_API_KEY`: AI 기능 공통 (OpenRouter `openrouter/free` 무료 라우터). 용도: ① 전화주문 스크립트 생성 ② `crawl_menu` 추천메뉴 음료 분류. GitHub Secret → deploy.yml이 deploy/.env로 전달, 미설정 시 각 기능은 비-AI fallback으로 동작. 결과 페이지의 "전화주문 스크립트 생성" 버튼(AJAX, 로딩 팝업)으로 `VoteSession.order_script` 생성/갱신. 세션 재개(False→True) 시 스크립트 삭제, 종료 후 댓글 작성 불가
 
 ## Key URLs
 - `/`: 투표 세션 목록

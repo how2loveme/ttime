@@ -2,6 +2,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.db.models import Count
 from django.db import models
+from django.http import JsonResponse
 from .models import VoteSession, MenuItem, Vote, Category, TeamMember, Comment, CoffeeShop, build_order_script
 from types import SimpleNamespace
 
@@ -137,22 +138,30 @@ def generate_script(request, session_id):
     if request.method != 'POST':
         return redirect('stats', session_id=session_id)
 
+    wants_json = 'application/json' in request.headers.get('Accept', '')
+
+    def respond(payload, status=200):
+        if wants_json:
+            return JsonResponse(payload, status=status)
+        if payload.get('error'):
+            messages.warning(request, payload['error'])
+        else:
+            messages.success(request, '전화주문 스크립트가 생성되었습니다.')
+        return redirect('stats', session_id=session_id)
+
     session = get_object_or_404(VoteSession, pk=session_id)
     voted_member_ids = Vote.objects.filter(session=session).values_list('participant_id', flat=True)
     voting_complete = not session.is_active or not TeamMember.objects.filter(
         is_active=True).exclude(id__in=voted_member_ids).exists()
     if not voting_complete:
-        messages.warning(request, '투표가 아직 완료되지 않았습니다.')
-        return redirect('stats', session_id=session_id)
+        return respond({'error': '투표가 아직 완료되지 않았습니다.'}, status=400)
 
     script = build_order_script(session)
-    if script:
-        session.order_script = script
-        session.save(update_fields=['order_script'])
-        messages.success(request, '전화주문 스크립트가 생성되었습니다.')
-    else:
-        messages.warning(request, '생성할 투표 결과가 없습니다.')
-    return redirect('stats', session_id=session_id)
+    if not script:
+        return respond({'error': '생성할 투표 결과가 없습니다.'}, status=400)
+    session.order_script = script
+    session.save(update_fields=['order_script'])
+    return respond({'script': script})
 
 # 새로 추가된 댓글 처리 View
 def add_comment(request, session_id):

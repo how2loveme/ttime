@@ -78,31 +78,57 @@ document.getElementById('share-order-btn').addEventListener('click', async funct
 {% if can_generate_script %}
 <div class="card p-4 mb-4">
   <div class="text-center py-3">
-    <button id="generate-script-btn" class="btn btn-primary px-4 fw-bold">
+    <button id="generate-script-btn" class="btn btn-primary px-4 fw-bold"
+            {% if session.order_script %}disabled title="이미 생성된 스크립트가 있습니다"{% endif %}>
       <i class="bi bi-telephone-fill"></i> 전화주문 스크립트 생성
     </button>
   </div>
 </div>
 
-<div id="script-loading-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;">
+<div id="script-loading-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;">
   <div class="d-flex flex-column align-items-center justify-content-center h-100">
-    <div class="card p-4 text-center shadow" style="min-width:260px;">
+    <div class="card p-4 text-center shadow" style="min-width:280px;">
       <div class="spinner-border text-primary mb-3" role="status" style="width:3rem;height:3rem;"></div>
-      <div class="fw-bold">생성중입니다</div>
-      <div class="text-muted small mt-1">AI로 전화주문 스크립트를 만들고 있습니다...</div>
+      <div class="fw-bold">AI가 스크립트를 생성중입니다.</div>
+      <div id="script-loading-error" class="text-danger small mt-2" style="display:none;"></div>
     </div>
   </div>
 </div>
 <script>
 document.getElementById('generate-script-btn').addEventListener('click', function () {
-  document.getElementById('script-loading-modal').style.display = 'block';
-  this.disabled = true;
-  document.getElementById('generate-script-form').submit();
+  var btn = this;
+  var modal = document.getElementById('script-loading-modal');
+  var errBox = document.getElementById('script-loading-error');
+  modal.style.display = 'block';
+  errBox.style.display = 'none';
+  btn.disabled = true;
+
+  fetch("{% url 'generate_script' session.id %}", {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': '{{ csrf_token }}',
+      'X-Requested-With': 'XMLHttpRequest',
+      'Accept': 'application/json',
+    },
+    body: new URLSearchParams({_csrfmiddlewaretoken: '{{ csrf_token }}'}),
+  }).then(function (res) {
+    return res.json().catch(function () { return {error: '서버 오류가 발생했습니다.'}; })
+      .then(function (data) { return {ok: res.ok, data: data}; });
+  }).then(function (result) {
+    if (result.ok && result.data.script) {
+      location.reload();
+      return;
+    }
+    errBox.textContent = (result.data && result.data.error) || '스크립트 생성에 실패했습니다.';
+    errBox.style.display = 'block';
+    btn.disabled = false;
+  }).catch(function () {
+    errBox.textContent = '네트워크 오류가 발생했습니다.';
+    errBox.style.display = 'block';
+    btn.disabled = false;
+  });
 });
 </script>
-<form id="generate-script-form" method="post" action="{% url 'generate_script' session.id %}" style="display:none;">
-  {% csrf_token %}
-</form>
 {% endif %}
 
 <div class="card p-4">
