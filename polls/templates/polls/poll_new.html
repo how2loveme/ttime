@@ -43,7 +43,8 @@
             <input type="hidden" name="start_at" id="start_at_hidden">
             <div class="d-flex gap-2">
               <input type="date" class="v-input dt-date" data-target="start_at" required>
-              <input type="time" class="v-input dt-time" data-target="start_at" required>
+              <input type="text" class="v-input dt-time" data-target="start_at" required
+                     inputmode="numeric" placeholder="HH:MM" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="24시간 형식 (예: 14:30)">
             </div>
           </div>
           <div class="col-md-6">
@@ -51,7 +52,8 @@
             <input type="hidden" name="end_at" id="end_at_hidden">
             <div class="d-flex gap-2">
               <input type="date" class="v-input dt-date" data-target="end_at">
-              <input type="time" class="v-input dt-time" data-target="end_at">
+              <input type="text" class="v-input dt-time" data-target="end_at"
+                     inputmode="numeric" placeholder="HH:MM" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="24시간 형식 (예: 14:30)">
             </div>
           </div>
         </div>
@@ -100,6 +102,21 @@
       var date = document.querySelector('.dt-date[data-target="' + key + '"]').value;
       var time = document.querySelector('.dt-time[data-target="' + key + '"]').value;
       document.getElementById(key + '_hidden').value = (date && time) ? date + 'T' + time : '';
+    });
+  });
+
+  // 시간 입력 자동 포맷: "0930"→"09:30", "9:5"→"09:05"
+  document.querySelectorAll('.dt-time').forEach(function (el) {
+    el.addEventListener('blur', function () {
+      var v = el.value.trim();
+      var m = v.match(/^(\d{1,2})(\d{2})$/);
+      if (m) v = m[1] + ':' + m[2];
+      m = v.match(/^(\d{1,2}):(\d)$/);
+      if (m) v = ('0' + m[1]).slice(-2) + ':' + m[2] + '0';
+      m = v.match(/^(\d):(\d{2})$/);
+      if (m) v = '0' + v;
+      el.value = v;
+      el.dispatchEvent(new Event('input'));
     });
   });
 </script>
