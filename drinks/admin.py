@@ -102,6 +102,9 @@ class VoteSessionAdmin(admin.ModelAdmin):
     exclude = ['order_script']
     inlines = [VoteInline]
 
+    class Media:
+        js = ['drinks/js/vote_session_admin.js']
+
 @admin.register(Vote)
 class VoteAdmin(admin.ModelAdmin):
     list_display = ['participant', 'menu_item', 'session', 'created_at']
