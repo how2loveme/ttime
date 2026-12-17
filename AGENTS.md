@@ -58,6 +58,7 @@ pipenv run python manage.py crawl_menu --coffee-shop <coffee_shop_id>
 - `POSTGRES_DB`: 데이터베이스 이름
 - `POSTGRES_USER`: 데이터베이스 사용자
 - `POSTGRES_PASSWORD`: 데이터베이스 비밀번호
+- `MENU_AI_API_KEY`/`MENU_AI_BASE_URL`/`MENU_AI_MODEL`: `crawl_menu`의 추천메뉴 AI 음료 분류용 (OpenAI 호환 API, 미설정 시 키워드 필터만 적용하고 전부 유지)
 
 ## Key URLs
 - `/`: 투표 세션 목록

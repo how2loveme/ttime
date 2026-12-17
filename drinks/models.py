@@ -40,6 +40,7 @@ class MenuItem(models.Model):
     image_url = models.URLField(blank=True, verbose_name='이미지URL')
     description = models.TextField(blank=True, verbose_name='설명')
     is_available = models.BooleanField(default=True, verbose_name='판매중')
+    is_drink = models.BooleanField(null=True, blank=True, verbose_name='음료 여부')
     # 새로 추가된 인기메뉴 필드
     is_popular = models.BooleanField(default=False, verbose_name='인기메뉴')
     created_at = models.DateTimeField(auto_now_add=True)
