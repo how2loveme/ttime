@@ -58,7 +58,7 @@ pipenv run python manage.py crawl_menu --coffee-shop <coffee_shop_id>
 - `POSTGRES_DB`: 데이터베이스 이름
 - `POSTGRES_USER`: 데이터베이스 사용자
 - `POSTGRES_PASSWORD`: 데이터베이스 비밀번호
-- `MENU_AI_API_KEY`/`MENU_AI_BASE_URL`/`MENU_AI_MODEL`: `crawl_menu`의 추천메뉴 AI 음료 분류용 (OpenAI 호환 API, 미설정 시 키워드 필터만 적용하고 전부 유지)
+- `OPENROUTER_API_KEY`: AI 기능 공통 (OpenRouter `openrouter/free` 무료 라우터). 용도: ① 전화주문 스크립트 생성 ② `crawl_menu` 추천메뉴 음료 분류. GitHub Secret → deploy.yml이 deploy/.env로 전달, 미설정 시 각 기능은 비-AI fallback으로 동작. 세션 종료(is_active True→False) 시 `VoteSession.order_script`에 스냅샷 저장, 종료 후 댓글 작성 불가
 
 ## Key URLs
 - `/`: 투표 세션 목록

@@ -1,4 +1,7 @@
+from collections import defaultdict
+
 from django.db import models
+from django.db.models import Count, Sum
 
 class CoffeeShop(models.Model):
     name = models.CharField(max_length=100, verbose_name='커피점 상호명')
@@ -72,6 +75,7 @@ class VoteSession(models.Model):
     title = models.CharField(max_length=200, verbose_name='투표 제목')
     vote_date = models.DateField(verbose_name='티타임 날짜')
     is_active = models.BooleanField(default=True, verbose_name='투표 진행중')
+    order_script = models.TextField(blank=True, verbose_name='전화주문 스크립트')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -81,6 +85,15 @@ class VoteSession(models.Model):
 
     def __str__(self):
         return f"[{self.coffee_shop}] {self.title} ({self.vote_date})"
+
+    def save(self, *args, **kwargs):
+        # 진행중 → 종료 전환 시점의 투표/댓글로 주문 스크립트 스냅샷 저장
+        if self.pk:
+            was_active = VoteSession.objects.filter(
+                pk=self.pk).values_list('is_active', flat=True).first()
+            if was_active and not self.is_active:
+                self.order_script = build_order_script(self)
+        super().save(*args, **kwargs)
 
     @property
     def total_votes(self):
@@ -120,3 +133,92 @@ class Comment(models.Model):
         ordering = ['created_at']
         verbose_name = '댓글'
         verbose_name_plural = '댓글 목록'
+
+
+def _collect_order_data(session):
+    """주문 스크립트 생성용 데이터 수집. 투표가 없으면 None."""
+    vote_counts = Vote.objects.filter(
+        session=session,
+        menu_item__coffee_shop=session.coffee_shop
+    ).values('menu_item__id', 'menu_item__name').annotate(
+        count=Count('id')).order_by('-count')
+    if not vote_counts:
+        return None
+
+    votes = list(Vote.objects.filter(
+        session=session,
+        menu_item__coffee_shop=session.coffee_shop
+    ).select_related('menu_item', 'participant'))
+    votes_by_menu = defaultdict(list)
+    voted_author_ids = set()
+    for v in votes:
+        votes_by_menu[v.menu_item_id].append(v)
+        voted_author_ids.add(v.participant_id)
+
+    comments_by_author = {}
+    for c in Comment.objects.filter(session=session).select_related('author'):
+        entry = comments_by_author.setdefault(
+            c.author_id, {'name': c.author.name, 'texts': []})
+        entry['texts'].append(c.content)
+
+    items = []
+    for item in vote_counts:
+        menu_votes = sorted(
+            votes_by_menu[item['menu_item__id']],
+            key=lambda v: v.participant.name)
+        items.append({
+            'name': item['menu_item__name'],
+            'count': item['count'],
+            'voters': [{
+                'name': v.participant.name,
+                'options': comments_by_author.get(v.participant_id, {}).get('texts', []),
+            } for v in menu_votes],
+        })
+
+    extra_comments = [
+        {'name': c['name'], 'texts': c['texts']}
+        for aid, c in comments_by_author.items() if aid not in voted_author_ids
+    ]
+
+    total_price = Vote.objects.filter(session=session).aggregate(
+        total=Sum('menu_item__price'))['total'] or 0
+
+    return {
+        'coffee_shop': str(session.coffee_shop),
+        'vote_date': str(session.vote_date),
+        'items': items,
+        'extra_comments': extra_comments,
+        'total_price': total_price,
+    }
+
+
+def _render_order_script_fallback(session, data):
+    """AI 없이 만드는 결정론적 주문 스크립트."""
+    lines = [
+        f"[{data['coffee_shop']}] {data['vote_date']} 티타임 주문",
+        "",
+        "■ 음료 주문",
+    ]
+    for item in data['items']:
+        lines.append(f"- {item['name']} ×{item['count']}")
+        for voter in item['voters']:
+            if voter['options']:
+                lines.append(f"  · {voter['name']}: {' / '.join(voter['options'])}")
+
+    if data['extra_comments']:
+        lines += ["", "■ 기타 요청사항"]
+        for c in data['extra_comments']:
+            lines.append(f"- {c['name']}: {' / '.join(c['texts'])}")
+
+    if data['total_price']:
+        lines += ["", f"예상 금액: {data['total_price']:,}원"]
+    return "\n".join(lines)
+
+
+def build_order_script(session):
+    """전화주문용 스크립트 생성. AI(OpenRouter) 우선, 실패 시 결정론 포맷."""
+    from .utils import generate_order_script
+    data = _collect_order_data(session)
+    if data is None:
+        return ''
+    return generate_order_script(data) or _render_order_script_fallback(session, data)

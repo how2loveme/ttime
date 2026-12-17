@@ -2,7 +2,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.db.models import Count
 from django.db import models
-from .models import VoteSession, MenuItem, Vote, Category, TeamMember, Comment, CoffeeShop
+from .models import VoteSession, MenuItem, Vote, Category, TeamMember, Comment, CoffeeShop, build_order_script
 from types import SimpleNamespace
 
 def index(request):
@@ -102,7 +102,7 @@ def stats(request, session_id):
     vote_counts = Vote.objects.filter(
         session=session,
         menu_item__coffee_shop=session.coffee_shop
-    ).values('menu_item__name', 'menu_item__category__name').annotate(count=Count('id')).order_by('-count')
+    ).values('menu_item__id', 'menu_item__name', 'menu_item__category__name').annotate(count=Count('id')).order_by('-count')
 
     all_votes = Vote.objects.filter(session=session).select_related('menu_item', 'participant').order_by('participant__name')
 
@@ -116,20 +116,32 @@ def stats(request, session_id):
     voted_member_ids = all_votes.values_list('participant_id', flat=True)
     unvoted_members = TeamMember.objects.filter(is_active=True).exclude(id__in=voted_member_ids).order_by('name')
 
+    # 종료 시점에 저장된 스냅샷 우선, 없으면(전원 투표 등) 실시간 생성
+    order_script = session.order_script
+    if not order_script and results and (not session.is_active or not unvoted_members):
+        order_script = build_order_script(session)
+        # 이미 종료된 세션은 최초 1회 생성 후 스냅샷으로 저장 (AI 중복 호출 방지)
+        if order_script and not session.is_active:
+            VoteSession.objects.filter(pk=session.pk).update(order_script=order_script)
+
     return render(request, 'drinks/stats.html', {
         'session': session, 'results': results, 'all_votes': all_votes, 'total': total,
         'comments': comments, 'team_members': team_members, 'voted_member_id': voted_member_id,
         'unvoted_members': unvoted_members, # 템플릿으로 전달
+        'order_script': order_script,
     })
 
 # 새로 추가된 댓글 처리 View
 def add_comment(request, session_id):
     if request.method == 'POST':
+        session_obj = get_object_or_404(VoteSession, pk=session_id)
+        if not session_obj.is_active:
+            messages.warning(request, '종료된 투표에는 댓글을 남길 수 없습니다.')
+            return redirect('stats', session_id=session_id)
         author_id = request.POST.get('author_id')
         content = request.POST.get('content')
         if author_id and content:
             author = get_object_or_404(TeamMember, pk=author_id)
-            session_obj = get_object_or_404(VoteSession, pk=session_id)
             Comment.objects.create(session=session_obj, author=author, content=content)
             messages.success(request, '댓글/요청사항이 등록되었습니다.')
     return redirect('stats', session_id=session_id)

@@ -69,6 +69,7 @@ jobs:
           SUPERUSER_USERNAME: ${{ vars.SUPERUSER_USERNAME || 'friday' }}
           SUPERUSER_EMAIL: ${{ vars.SUPERUSER_EMAIL || 'friday@softworks.co.kr' }}
           SUPERUSER_PASSWORD: ${{ secrets.SUPERUSER_PASSWORD }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           test -n "$SECRET_KEY"
           umask 077
@@ -79,6 +80,9 @@ jobs:
             printf '%s\n' "SUPERUSER_USERNAME=$SUPERUSER_USERNAME"
             printf '%s\n' "SUPERUSER_EMAIL=$SUPERUSER_EMAIL"
             printf '%s\n' "SUPERUSER_PASSWORD=$SUPERUSER_PASSWORD"
+            if [ -n "$OPENROUTER_API_KEY" ]; then
+              printf '%s\n' "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"
+            fi
           } > deploy/.env
 
       - name: Login to GHCR

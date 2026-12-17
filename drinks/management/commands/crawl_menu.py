@@ -1,11 +1,11 @@
 import json
-import os
 import re
 import time
 import requests
 from bs4 import BeautifulSoup
 from django.core.management.base import BaseCommand
 from drinks.models import Category, MenuItem, CoffeeShop
+from drinks.utils import chat_completion
 
 BASE_URL = "https://composecoffee.com"
 LIST_PATH = "/index.php"
@@ -93,42 +93,29 @@ class Command(BaseCommand):
         return max(page_numbers) if page_numbers else 1
 
     def classify_drinks_ai(self, names):
-        """OpenAI 호환 API로 메뉴명이 음료인지 분류. {name: bool} 반환.
+        """OpenRouter(openrouter/free)로 메뉴명이 음료인지 분류. {name: bool} 반환.
 
-        환경변수:
-          MENU_AI_API_KEY  (없으면 AI 분류 스킵)
-          MENU_AI_BASE_URL (기본 https://api.openai.com/v1)
-          MENU_AI_MODEL    (기본 gpt-4o-mini)
+        OPENROUTER_API_KEY 미설정 또는 실패 시 {} 반환 (호출부에서 전부 유지 처리).
         """
-        api_key = os.environ.get('MENU_AI_API_KEY')
-        if not api_key or not names:
+        if not names:
             return {}
-        base_url = os.environ.get('MENU_AI_BASE_URL', 'https://api.openai.com/v1')
-        model = os.environ.get('MENU_AI_MODEL', 'gpt-4o-mini')
         prompt = (
             "다음은 커피숍 메뉴 이름 목록이다. 각 항목이 '마시는 음료'인지 여부만 "
-            "판단해 JSON으로 답하라. 디저트, 베이커리, 굿즈 등 마시지 않는 것은 false.\n"
+            "판단해 JSON으로만 답하라. 디저트, 베이커리, 굿즈 등 마시지 않는 것은 false.\n"
             "응답 형식: {\"results\": {\"메뉴명\": true|false, ...}}\n\n"
             + "\n".join(f"- {name}" for name in names)
         )
+        content = chat_completion(prompt)
+        if not content:
+            return {}
         try:
-            resp = requests.post(
-                f"{base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {api_key}"},
-                json={
-                    "model": model,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0,
-                    "response_format": {"type": "json_object"},
-                },
-                timeout=60,
-            )
-            resp.raise_for_status()
-            content = resp.json()['choices'][0]['message']['content']
-            results = json.loads(content).get('results', {})
+            # ```json 펜스나 앞뒤 설명이 붙어도 첫 JSON 객체만 추출
+            start = content.find('{')
+            end = content.rfind('}')
+            results = json.loads(content[start:end + 1]).get('results', {})
             return {name: bool(results.get(name)) for name in names if name in results}
-        except Exception as e:
-            self.stderr.write(f"AI 분류 실패 (메뉴는 유지 처리): {e}")
+        except (ValueError, AttributeError):
+            self.stderr.write("AI 분류 응답 파싱 실패 (메뉴는 유지 처리)")
             return {}
 
     def save_menu_item(self, coffee_shop, category_obj, name, image_url, is_drink=None):
