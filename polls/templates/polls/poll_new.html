@@ -1,0 +1,106 @@
+{% extends 'polls/base.html' %}
+{% block title %}투표 만들기 · 투표{% endblock %}
+{% block extra_head %}
+<style>.dt-date, .dt-time { flex:1; min-width:0; }</style>
+{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <a href="{% url 'poll_index' %}" class="back-link"><i class="bi bi-arrow-left"></i> 목록으로</a>
+    <h1 class="h5 fw-semibold mb-4">투표 만들기</h1>
+
+    <form method="post" class="d-flex flex-column gap-3">
+      {% csrf_token %}
+
+      <!-- 기본 정보 -->
+      <section class="v-card p-4">
+        <p class="section-label">기본 정보</p>
+        <div class="mb-3">
+          <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">제목 *</label>
+          <input type="text" name="title" class="v-input" maxlength="200" required placeholder="투표 제목을 입력하세요">
+        </div>
+        <div class="mb-3">
+          <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">설명 <span class="text-muted fw-normal">선택</span></label>
+          <textarea name="description" class="v-input" rows="3" placeholder="투표에 대한 설명을 입력하세요" style="resize:vertical;"></textarea>
+        </div>
+        <div>
+          <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">만든 사람 *</label>
+          <select name="creator_name" class="v-input" required>
+            <option value="" disabled selected>팀원을 선택하세요</option>
+            {% for tm in team_members %}
+            <option value="{{ tm.name }}">{{ tm.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </section>
+
+      <!-- 일시 설정 -->
+      <section class="v-card p-4">
+        <p class="section-label">일시 설정</p>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">시작 일시 *</label>
+            <input type="hidden" name="start_at" id="start_at_hidden">
+            <div class="d-flex gap-2">
+              <input type="date" class="v-input dt-date" data-target="start_at" required>
+              <input type="time" class="v-input dt-time" data-target="start_at" required>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">종료 일시 <span class="text-muted fw-normal">선택</span></label>
+            <input type="hidden" name="end_at" id="end_at_hidden">
+            <div class="d-flex gap-2">
+              <input type="date" class="v-input dt-date" data-target="end_at">
+              <input type="time" class="v-input dt-time" data-target="end_at">
+            </div>
+          </div>
+        </div>
+        <div class="form-text mt-2" style="font-size:.75rem;">종료 일시를 비워두면 수동 종료 전까지 진행됩니다.</div>
+      </section>
+
+      <!-- 항목 수정 설정 -->
+      <section class="v-card p-4">
+        <p class="section-label">항목 수정 설정</p>
+        <p style="font-size:.75rem; font-weight:500; color:#64748b;" class="mb-2">투표 진행 중 항목 추가/수정/삭제</p>
+        <div class="d-flex gap-2">
+          <label class="flex-fill">
+            <input type="radio" name="allow_edit_options" value="on" class="d-none" checked>
+            <span class="radio-pill checked d-block">허용</span>
+          </label>
+          <label class="flex-fill">
+            <input type="radio" name="allow_edit_options" value="off" class="d-none">
+            <span class="radio-pill d-block">시작 후 고정</span>
+          </label>
+        </div>
+        <div class="form-text mt-2" style="font-size:.75rem;">고정 시 시작 후 항목이 변경되지 않습니다. 시작 전에는 항상 수정 가능합니다.</div>
+      </section>
+
+      <div class="d-flex gap-2 pt-1">
+        <a href="{% url 'poll_index' %}" class="btn-ghost text-decoration-none text-center" style="width:auto; flex:1;">취소</a>
+        <button type="submit" class="btn-primary-v" style="width:auto; flex:1;">투표 만들기</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.querySelectorAll('input[name="allow_edit_options"]').forEach(function(radio) {
+    radio.addEventListener('change', function() {
+      document.querySelectorAll('.radio-pill').forEach(p => p.classList.remove('checked'));
+      radio.closest('label').querySelector('.radio-pill').classList.add('checked');
+    });
+  });
+
+  // 날짜+시간 입력을 datetime-local 형식 hidden 필드로 조합
+  document.querySelectorAll('.dt-date, .dt-time').forEach(function (el) {
+    el.addEventListener('input', function () {
+      var key = el.dataset.target;
+      var date = document.querySelector('.dt-date[data-target="' + key + '"]').value;
+      var time = document.querySelector('.dt-time[data-target="' + key + '"]').value;
+      document.getElementById(key + '_hidden').value = (date && time) ? date + 'T' + time : '';
+    });
+  });
+</script>
+{% endblock %}

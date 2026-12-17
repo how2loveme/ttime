@@ -1,0 +1,198 @@
+{% extends 'polls/base.html' %}
+{% block title %}{{ poll.title }} 관리 · 투표{% endblock %}
+{% block extra_head %}
+<style>
+  .share-btn { position:relative; width:2.25rem; height:2.25rem; border-radius:9999px; border:1px solid #e2e8f0; background:#fff; color:#64748b; display:inline-flex; align-items:center; justify-content:center; font-size:.875rem; transition:.15s; }
+  .share-btn:hover { color:#4f46e5; border-color:#c7d2fe; }
+  .share-toast { position:absolute; top:calc(100% + 8px); right:0; background:#0f172a; color:#fff; font-size:.75rem; padding:.375rem .75rem; border-radius:.5rem; white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .2s; }
+  .share-toast::before { content:''; position:absolute; bottom:100%; right:14px; border:5px solid transparent; border-bottom-color:#0f172a; }
+  .share-toast.show { opacity:1; }
+  .dt-date, .dt-time { flex:1; min-width:0; }
+</style>
+{% endblock %}
+{% block content %}
+<a href="{% url 'poll_index' %}" class="back-link"><i class="bi bi-arrow-left"></i> 목록으로</a>
+
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+      <div>
+        <h1 class="h5 fw-semibold mb-1">{{ poll.title }}</h1>
+        <div class="text-muted" style="font-size:.75rem;">
+          {% if poll.status == 'open' %}<span class="st st-open"><span class="dot"></span>진행중</span>
+          {% elif poll.status == 'scheduled' %}<span class="st st-wait"><span class="dot"></span>대기중</span>
+          {% else %}<span class="st st-end">종료됨</span>{% endif %}
+          <span class="ms-2">항목 수정 {% if editable %}<span style="color:#059669;">허용됨</span>{% else %}<span style="color:#dc2626;">불가</span>{% endif %}</span>
+        </div>
+      </div>
+      <button type="button" class="share-btn" id="shareBtn" title="관리 링크 복사">
+        <i class="bi bi-share"></i>
+        <span class="share-toast" id="shareToast">링크가 복사되었습니다.</span>
+      </button>
+    </div>
+    <div class="form-text mb-4" style="font-size:.75rem;">관리 페이지는 팀원 누구나 접근할 수 있습니다. 세션 삭제 시에만 비밀번호가 필요합니다.</div>
+
+    <!-- 투표 정보 수정 -->
+    <section class="v-card p-4 mb-3">
+      <p class="section-label">투표 정보 수정</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="edit_poll">
+        <div class="mb-3">
+          <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">제목 *</label>
+          <input type="text" name="title" class="v-input" value="{{ poll.title }}" required maxlength="200">
+        </div>
+        <div class="mb-3">
+          <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">만든 사람 *</label>
+          <select name="creator_name" class="v-input" required>
+            {% for tm in team_members %}
+            <option value="{{ tm.name }}" {% if poll.creator_name == tm.name %}selected{% endif %}>{{ tm.name }}</option>
+            {% endfor %}
+            {% if poll.creator_name and poll.creator_name not in member_names %}<option value="{{ poll.creator_name }}" selected>{{ poll.creator_name }}</option>{% endif %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">설명</label>
+          <textarea name="description" class="v-input" rows="2" style="resize:vertical;">{{ poll.description }}</textarea>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">시작 일시 *</label>
+            <input type="hidden" name="start_at" id="start_at_hidden" value="{{ poll.start_at|date:'Y-m-d\TH:i' }}">
+            <div class="d-flex gap-2">
+              <input type="date" class="v-input dt-date" data-target="start_at" value="{{ poll.start_at|date:'Y-m-d' }}" required>
+              <input type="time" class="v-input dt-time" data-target="start_at" value="{{ poll.start_at|date:'H:i' }}" required>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">종료 일시</label>
+            <input type="hidden" name="end_at" id="end_at_hidden" value="{{ poll.end_at|date:'Y-m-d\TH:i' }}">
+            <div class="d-flex gap-2">
+              <input type="date" class="v-input dt-date" data-target="end_at" value="{{ poll.end_at|date:'Y-m-d' }}">
+              <input type="time" class="v-input dt-time" data-target="end_at" value="{{ poll.end_at|date:'H:i' }}">
+            </div>
+          </div>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="allow_edit_options" id="allow_edit_options"
+                 {% if poll.allow_edit_options %}checked{% endif %}>
+          <label class="form-check-label" for="allow_edit_options" style="font-size:.875rem;">투표 중 항목 수정 허용</label>
+        </div>
+        <button class="btn-primary-v" style="width:auto; padding:.625rem 1.5rem;">정보 저장</button>
+      </form>
+    </section>
+
+    <!-- 항목 관리 -->
+    <section class="v-card p-4 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <p class="section-label mb-0">선택지 관리 ({{ options|length }}개)</p>
+        {% if poll.status == 'open' %}
+          {% if poll.is_closed %}
+          <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="reopen_poll">
+            <button class="btn btn-sm btn-outline-success">다시 열기</button></form>
+          {% else %}
+          <form method="post" class="d-inline" onsubmit="return confirm('투표를 종료하시겠습니까?')">{% csrf_token %}<input type="hidden" name="action" value="close_poll">
+            <button class="btn btn-sm btn-outline-danger">지금 종료</button></form>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      {% if not editable %}
+      <div class="alert alert-warning py-2" style="font-size:.8125rem;">
+        {% if poll.status == 'ended' %}투표가 종료되어 항목을 수정할 수 없습니다.
+        {% else %}이 투표는 시작 후 항목 수정이 허용되지 않습니다.{% endif %}
+      </div>
+      {% endif %}
+
+      <div class="d-flex flex-column gap-1 mb-3">
+        {% for option in options %}
+        <div class="d-flex align-items-center gap-2 py-1">
+          <span class="text-muted text-end flex-shrink-0" style="width:1rem; font-size:.75rem;">{{ forloop.counter }}</span>
+          {% if editable %}
+          <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+            {% csrf_token %}
+            <input type="hidden" name="option_id" value="{{ option.id }}">
+            <input type="text" name="label" class="v-input" style="flex:1 1 10rem; min-width:8rem; padding:.375rem .625rem;" value="{{ option.label }}" required>
+            <input type="url" name="link" class="v-input" style="flex:1 1 8rem; min-width:7rem; padding:.375rem .625rem; font-size:.75rem;" value="{{ option.link }}" placeholder="링크">
+            <input type="number" name="order" class="v-input" style="width:3.5rem; flex:0 0 3.5rem; padding:.375rem .625rem;" value="{{ option.order }}" title="순서">
+            <label class="btn btn-sm btn-outline-secondary flex-shrink-0" style="font-size:.75rem;" title="사진 변경">
+              사진<input type="file" name="image" accept="image/*" class="d-none">
+            </label>
+            {% if option.image %}<img src="{{ option.image.url }}" style="height:1.75rem;width:1.75rem;object-fit:cover;border-radius:.375rem;" alt="">{% endif %}
+            <div class="d-flex gap-1 ms-auto">
+              <button class="btn btn-sm btn-primary-v flex-shrink-0" name="action" value="update_option" style="width:auto;padding:.25rem .625rem;">저장</button>
+              <button class="btn btn-sm btn-outline-danger flex-shrink-0" name="action" value="delete_option"
+                      onclick="return confirm('삭제하면 이 항목에 투표한 표도 함께 삭제됩니다. 삭제할까요?')" style="font-size:.75rem;">✕</button>
+            </div>
+          </form>
+          {% else %}
+          <span class="flex-grow-1 text-truncate" style="font-size:.875rem; color:#475569; background:#f8fafc; border-radius:.5rem; padding:.5rem .75rem;">
+            {{ option.label }}
+            {% if option.link %}<a href="{{ option.link }}" target="_blank" rel="noopener" class="ms-1" style="color:#6366f1;"><i class="bi bi-box-arrow-up-right" style="font-size:.7rem;"></i></a>{% endif %}
+          </span>
+          {% if option.image %}<img src="{{ option.image.url }}" style="height:1.75rem;width:1.75rem;object-fit:cover;border-radius:.375rem;" alt="">{% endif %}
+          {% endif %}
+        </div>
+        {% empty %}
+        <div class="text-muted text-center py-3" style="font-size:.8125rem;">등록된 항목이 없습니다.</div>
+        {% endfor %}
+      </div>
+
+      {% if editable %}
+      <form method="post" enctype="multipart/form-data" class="border rounded p-3" style="border-color:#e2e8f0 !important;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_option">
+        <p class="section-label">선택지 추가</p>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+          <input type="text" name="label" class="v-input flex-grow-1" style="min-width:10rem;" placeholder="항목명 *" required>
+          <input type="url" name="link" class="v-input" style="width:11rem;" placeholder="https:// 링크">
+          <label class="btn btn-outline-secondary flex-shrink-0" style="font-size:.8125rem;">
+            사진<input type="file" name="image" accept="image/*" class="d-none">
+          </label>
+          <button class="btn-primary-v flex-shrink-0" style="width:auto; padding:.5rem 1.25rem;">추가</button>
+        </div>
+      </form>
+      {% endif %}
+    </section>
+
+    <!-- 위험 구역 -->
+    <section class="v-card p-4" style="border-color:#fecaca !important;">
+      <p class="section-label" style="color:#dc2626;">위험 구역</p>
+      <p class="text-muted mb-3" style="font-size:.8125rem;">투표 세션을 삭제하면 항목과 모든 투표 기록이 함께 삭제되며 복구할 수 없습니다.</p>
+      <form method="post" class="d-flex gap-2 align-items-end" onsubmit="return confirm('정말 이 투표를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.')">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete_poll">
+        <div class="flex-grow-1">
+          <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">삭제 비밀번호</label>
+          <input type="password" name="password" class="v-input" required placeholder="비밀번호 입력">
+        </div>
+        <button class="btn btn-danger flex-shrink-0" style="border-radius:.5rem; padding:.625rem 1.25rem; font-weight:600; font-size:.875rem;">투표 삭제</button>
+      </form>
+    </section>
+
+    <div class="text-center mt-4">
+      <a href="{% url 'poll_detail' poll.pk %}" class="btn-ghost d-inline-block text-decoration-none" style="width:auto; padding:.5rem 1.25rem;">투표 페이지로</a>
+      <a href="{% url 'poll_results' poll.pk %}" class="btn-ghost d-inline-block text-decoration-none ms-2" style="width:auto; padding:.5rem 1.25rem;">결과 보기</a>
+    </div>
+  </div>
+</div>
+<script>
+  document.getElementById('shareBtn').addEventListener('click', function () {
+    navigator.clipboard.writeText(window.location.href).then(function () {
+      var toast = document.getElementById('shareToast');
+      toast.classList.add('show');
+      setTimeout(function () { toast.classList.remove('show'); }, 2000);
+    });
+  });
+
+  // 날짜+시간 입력을 datetime-local 형식 hidden 필드로 조합
+  document.querySelectorAll('.dt-date, .dt-time').forEach(function (el) {
+    el.addEventListener('input', function () {
+      var key = el.dataset.target;
+      var date = document.querySelector('.dt-date[data-target="' + key + '"]').value;
+      var time = document.querySelector('.dt-time[data-target="' + key + '"]').value;
+      document.getElementById(key + '_hidden').value = (date && time) ? date + 'T' + time : '';
+    });
+  });
+</script>
+{% endblock %}

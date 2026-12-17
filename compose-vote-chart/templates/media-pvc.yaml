@@ -1,0 +1,14 @@
+# polls 앱의 투표 항목 이미지 업로드(/app/media) 저장용 PVC
+{{- $mediaPvc := printf "%s-media-pvc" .Release.Name -}}
+{{- if not (lookup "v1" "PersistentVolumeClaim" .Release.Namespace $mediaPvc) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $mediaPvc }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.media.storageSize }}
+{{- end }}

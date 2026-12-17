@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'drinks',
+    'polls',
 ]
 
 MIDDLEWARE = [
@@ -26,6 +27,7 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
+    'polls.middleware.PollHostMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -84,6 +86,13 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# polls 앱의 투표 항목 이미지 업로드
+MEDIA_URL = '/media/'
+MEDIA_ROOT = DATA_DIR / 'media'
+
+# 이 호스트들(또는 vote2.* 호스트)로 접속하면 polls 앱으로 라우팅된다.
+POLLS_HOSTS = [h.strip() for h in os.environ.get('POLLS_HOSTS', 'vote2.softworksapp.cloud').split(',') if h.strip()]
 
 WHITENOISE_USE_FINDERS = True  # collectstatic 누락 파일도 dev 모드처럼 탐색
 

@@ -14,6 +14,10 @@ postgres:
 backup:
   storageSize: 1Gi
 
+# polls 앱 투표 항목 이미지 저장용 PVC
+media:
+  storageSize: 1Gi
+
 # 관리자 계정 자동 생성 설정
 superuser:
   username: friday
@@ -24,6 +28,12 @@ ingress:
   enabled: true # 로컬에선 false, 실서버에선 true로 덮어쓰기
   className: "nginx"
   host: "ttime.softworksapp.cloud"
+  # hosts가 정의되면 host/tls 대신 이 목록을 사용한다. 각 호스트별 TLS 시크릿 지정.
+  hosts:
+    - host: "ttime.softworksapp.cloud"
+      secretName: "ttime-cert"
+    - host: "vote2.softworksapp.cloud"
+      secretName: "vote2-cert"
   tls:
     enabled: true
     secretName: "ttime-cert"   # 인증서가 저장된 K8s Secret 이름

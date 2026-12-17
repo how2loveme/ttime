@@ -1,4 +1,5 @@
 {{- if .Values.ingress.enabled -}}
+{{- $hosts := .Values.ingress.hosts | default (list (dict "host" .Values.ingress.host "secretName" .Values.ingress.tls.secretName)) -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -13,19 +14,23 @@ spec:
   ingressClassName: {{ .Values.ingress.className }}
   {{- if .Values.ingress.tls.enabled }}
   tls:
+    {{- range $h := $hosts }}
     - hosts:
-        - {{ .Values.ingress.host }}
-      secretName: {{ .Values.ingress.tls.secretName }}
+        - {{ $h.host }}
+      secretName: {{ $h.secretName }}
+    {{- end }}
   {{- end }}
   rules:
-    - host: {{ .Values.ingress.host }}
+    {{- range $h := $hosts }}
+    - host: {{ $h.host }}
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: {{ .Release.Name }}-web-svc
+                name: {{ $.Release.Name }}-web-svc
                 port:
                   number: 80
+    {{- end }}
 {{- end }}

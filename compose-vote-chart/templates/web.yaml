@@ -58,8 +58,16 @@ spec:
             - name: POSTGRES_PASSWORD
               value: {{ .Values.postgres.password }}
 
+          volumeMounts:
+            - name: media-data
+              mountPath: /app/media
+
           ports:
             - containerPort: {{ .Values.web.port }}
+      volumes:
+        - name: media-data
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-media-pvc
 ---
 apiVersion: v1
 kind: Service

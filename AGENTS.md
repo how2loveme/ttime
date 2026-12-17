@@ -66,6 +66,12 @@ pipenv run python manage.py crawl_menu --coffee-shop <coffee_shop_id>
 - `/menu/`: 메뉴 목록
 - `/admin/`: Django Admin
 
+## polls 앱 (vote2.softworksapp.cloud)
+- `polls` Django 앱: 주제 무관 범용 투표. `PollHostMiddleware`가 `vote2.*` 호스트(또는 `POLLS_HOSTS` env)의 요청을 `polls.urls`로 라우팅.
+- 투표자는 drinks `TeamMember`에서 선택 (1인 1표, 변경 가능). 투표 세션 삭제는 관리 페이지에서 비밀번호 `softworks` 필요 (`polls/views.py`의 `ADMIN_PASSWORD`).
+- 투표 항목 이미지는 `MEDIA_ROOT`(prod: k8s는 `/app/media` PVC, compose는 `/data/media` 볼륨)에 저장되며 `/media/` 경로로 서빙.
+- 생성 시 발급되는 `edit_token`이 포함된 `/poll/<id>/manage/<token>/` URL이 관리 페이지.
+
 ## Important Notes
 - 로컬 개발 시 SQLite 사용 (`USE_SQLITE=1`)
 - 프로덕션 시 PostgreSQL 사용

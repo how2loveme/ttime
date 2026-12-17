@@ -1,0 +1,94 @@
+{% extends 'polls/base.html' %}
+{% block title %}{{ poll.title }} 결과 · 투표{% endblock %}
+{% block content %}
+<a href="{% url 'poll_detail' poll.pk %}" class="back-link"><i class="bi bi-arrow-left"></i> 투표 페이지로</a>
+
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="v-card v-card-lg">
+      <div class="p-5 pb-4">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <h1 class="h5 fw-semibold mb-0" style="line-height:1.4;">{{ poll.title }}</h1>
+          <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            {% if poll.status == 'open' %}<span class="st st-open"><span class="dot"></span>진행중</span>
+            {% elif poll.status == 'scheduled' %}<span class="st st-wait"><span class="dot"></span>대기중</span>
+            {% else %}<span class="st st-end">종료됨</span>{% endif %}
+          </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-1 text-muted" style="font-size:.75rem;">
+          <span>만든 사람 <span class="text-secondary fw-medium">{{ poll.creator_name }}</span></span>
+          <span class="text-slate-200">·</span>
+          <span>{{ poll.start_at|date:'m.d H:i' }} – {% if poll.end_at %}{{ poll.end_at|date:'m.d H:i' }}{% else %}무기한{% endif %}</span>
+          <span class="text-slate-200">·</span>
+          <span>{{ total }}표</span>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+      <div class="p-5">
+        <div class="d-flex justify-content-between align-items-center text-muted mb-4" style="font-size:.75rem;">
+          <span>{{ all_votes|length }}명 참여</span>
+          <span>총 {{ total }}표</span>
+        </div>
+
+        {% if results %}
+        <div>
+          {% for r in results %}
+          <div class="py-3 {% if not forloop.first %}border-top{% endif %}" style="border-color:#f1f5f9 !important;">
+            <div class="d-flex justify-content-between align-items-baseline gap-2 mb-2">
+              <span class="text-truncate" style="font-size:.875rem; {% if forloop.first %}color:#1e293b;font-weight:600;{% else %}color:#475569;{% endif %}">
+                {% if forloop.first %}🥇 {% endif %}{{ r.label }}
+                {% if r.link %}<a href="{{ r.link }}" target="_blank" rel="noopener" class="ms-1" style="color:#6366f1;"><i class="bi bi-box-arrow-up-right" style="font-size:.7rem;"></i></a>{% endif %}
+              </span>
+              <span class="flex-shrink-0" style="font-size:.75rem; font-weight:600; color:#64748b;">{{ r.count }}표 <span class="fw-normal" style="color:#94a3b8;">({{ r.percent }}%)</span></span>
+            </div>
+            <div class="res-bar-wrap">
+              <div class="res-bar" style="width:{{ r.percent }}%; background:{% if forloop.first %}#a5b4fc{% else %}#e2e8f0{% endif %};"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted" style="font-size:.875rem;">아직 투표가 없습니다.</div>
+        {% endif %}
+
+        {% if all_votes %}
+        <div class="divider my-4"></div>
+        <p class="section-label">참여자 목록</p>
+        <div class="row g-2">
+          {% for v in all_votes %}
+          <div class="col-6 col-md-4">
+            <div class="border rounded p-2 text-center" style="border-color:#f1f5f9 !important;">
+              <div class="fw-semibold" style="font-size:.8125rem;">{{ v.member.name }}</div>
+              <div class="text-muted" style="font-size:.75rem;">{{ v.option.label }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- 관리자 컨트롤 -->
+        <div class="divider my-4"></div>
+        <details>
+          <summary class="copy-btn" style="cursor:pointer; list-style:none;">관리 ▾</summary>
+          <form method="post" action="{% url 'poll_control' poll.pk %}" class="d-flex gap-2 align-items-end mt-3">
+            {% csrf_token %}
+            <div class="flex-grow-1">
+              <label class="d-block mb-1" style="font-size:.75rem; font-weight:500; color:#64748b;">관리 비밀번호</label>
+              <input type="password" name="password" class="v-input" required placeholder="비밀번호">
+            </div>
+            {% if poll.status == 'open' and not poll.is_closed %}
+            <input type="hidden" name="action" value="close">
+            <button class="btn btn-danger flex-shrink-0" style="border-radius:.5rem; padding:.625rem 1rem; font-weight:600; font-size:.8125rem;"
+                    onclick="return confirm('투표를 지금 종료하시겠습니까?')">지금 종료</button>
+            {% else %}
+            <input type="hidden" name="action" value="reopen">
+            <button class="btn btn-outline-success flex-shrink-0" style="border-radius:.5rem; padding:.625rem 1rem; font-weight:600; font-size:.8125rem;">다시 열기</button>
+            {% endif %}
+          </form>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
