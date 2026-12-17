@@ -14,7 +14,7 @@
 <a href="{% url 'poll_index' %}" class="back-link"><i class="bi bi-arrow-left"></i> 목록으로</a>
 
 <div class="row justify-content-center">
-  <div class="col-lg-7">
+  <div class="col-lg-8 col-xl-7">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
       <div>
         <h1 class="h5 fw-semibold mb-1">{{ poll.title }}</h1>
@@ -188,13 +188,19 @@
   });
 
   // 날짜+시간 입력을 datetime-local 형식 hidden 필드로 조합
+  function syncDateTime(el) {
+    var key = el.dataset.target;
+    var date = document.querySelector('.dt-date[data-target="' + key + '"]').value;
+    var time = document.querySelector('.dt-time[data-target="' + key + '"]').value;
+    document.getElementById(key + '_hidden').value = (date && time) ? date + 'T' + time : '';
+  }
   document.querySelectorAll('.dt-date, .dt-time').forEach(function (el) {
-    el.addEventListener('input', function () {
-      var key = el.dataset.target;
-      var date = document.querySelector('.dt-date[data-target="' + key + '"]').value;
-      var time = document.querySelector('.dt-time[data-target="' + key + '"]').value;
-      document.getElementById(key + '_hidden').value = (date && time) ? date + 'T' + time : '';
-    });
+    el.addEventListener('input', function () { syncDateTime(el); });
+    el.addEventListener('change', function () { syncDateTime(el); });
+  });
+  // 제출 직전 최종 동기화 (Safari 등 이벤트 누락 대비)
+  document.querySelector('form').addEventListener('submit', function () {
+    document.querySelectorAll('.dt-date').forEach(syncDateTime);
   });
 
   // 시간 입력 자동 포맷: "0930"→"09:30", "9:5"→"09:05"
