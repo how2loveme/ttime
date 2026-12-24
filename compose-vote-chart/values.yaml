@@ -32,8 +32,8 @@ ingress:
   hosts:
     - host: "ttime.softworksapp.cloud"
       secretName: "ttime-cert"
-    - host: "vote2.softworksapp.cloud"
-      secretName: "vote2-cert"
+    - host: "vote.softworksapp.cloud"
+      secretName: "vote-cert"
   tls:
     enabled: true
     secretName: "ttime-cert"   # 인증서가 저장된 K8s Secret 이름
