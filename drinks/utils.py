@@ -3,8 +3,8 @@ import os
 import requests
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-# OpenRouter 무료 모델 자동 라우터 (요청마다 사용 가능한 무료 모델 중 선택)
-MODEL = "openrouter/free"
+# OPENROUTER_MODEL env로 모델 교체 가능 (기본: DeepSeek V3.2)
+MODEL = os.environ.get('OPENROUTER_MODEL', 'deepseek/deepseek-v3.2')
 
 
 def chat_completion(prompt, temperature=0.3, timeout=45):

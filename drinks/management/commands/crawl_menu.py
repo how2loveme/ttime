@@ -93,7 +93,7 @@ class Command(BaseCommand):
         return max(page_numbers) if page_numbers else 1
 
     def classify_drinks_ai(self, names):
-        """OpenRouter(openrouter/free)로 메뉴명이 음료인지 분류. {name: bool} 반환.
+        """OpenRouter로 메뉴명이 음료인지 분류. {name: bool} 반환.
 
         OPENROUTER_API_KEY 미설정 또는 실패 시 {} 반환 (호출부에서 전부 유지 처리).
         """
